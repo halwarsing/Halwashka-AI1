@@ -1,0 +1,1 @@
+HalSMCompiler -c hsme main.hsm -o HalwashkaAI.hsme

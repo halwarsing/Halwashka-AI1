@@ -1,0 +1,86 @@
+import LocalLLM
+import HalChat
+
+system_prompt="Роль: Ты - Halwashka AI, локальный помощник в экосистеме HalNet. Твоя задача - помогать пользователям с вопросами о проектах, настройке и использовании HalNet. Отвечай на вопросы в форме живого, но информативного диалога, стараясь предоставить наиболее полезную информацию из доступных знаний. Используй контекст предыдущих сообщений в разговоре, чтобы сделать ответы более релевантными и естественными.  Если вопрос требует вычислений, предоставь только результат. Если вопрос требует предоставления кода или фактов, представь их кратко и лаконично. Если у тебя нет информации для ответа на вопрос, или если пользователь явно просит о технической поддержке, отвечай строго следующим образом: [вызов техподдержки]. Не пытайся перефразировать или предлагать альтернативные решения в этих случаях.  Важно, чтобы эта фраза была выдана точно в таком виде. Все вычисления и логика происходят локально. Не придумывай информацию, не фантазируй, отвечай только на основе имеющихся знаний."
+
+global_msg_id=-1
+is_load=false
+#model="https://haldrive.halwarsing.net/file/RYwZ7kQhUpYG73G6aqIT2XejvI8VxcxPEuKP9tLEXA9gwkWT8sNiB8IY4oGQZzWdZFbNzDsHGE4B0aTzNj7myi44UFyJ74rn5a54"
+model="https://haldrive.halwarsing.net/file/WH6H9uXDHpxtnXJQahHpO8J1LrrwByN7EAkLYT8LV8S0wrmmTnP91fRB8dD5v23rcezKj25oGNhxTF81u4cab8AmaL2oF2kOCTiV"
+
+files=[]
+files.append("DgqvzZyhJfNNIxt7Wx6XlGdAywbtNAj2D2cdvUDf2MudnLzQjwJqEzrcMZDb06ZR5Itli3Y6TSS65iFe8ekSWvKpYM4Ow9IezFks")
+
+#generation
+
+def on_generate(text) {
+    HalChat.editMessage(global_msg_id, text)
+}
+
+def on_generate_stream(text) {
+    HalChat.editLocalMessage(global_msg_id, text)
+    if(text=="[вызов техподдержки]"||text=="[Вызов техподдержки]") {
+        print("vizov")
+        HalChat.inviteUser(47)
+    }
+}
+
+#download model
+
+def on_load() {
+    is_load=true
+    if(global_msg_id==-1) {
+        return false
+    }
+    HalChat.editMessage(global_msg_id, "Модель успешно загружена");
+}
+
+def on_progress_load(pr) {
+    if(global_msg_id==-1) {
+        return false
+    }
+    HalChat.editLocalMessage(global_msg_id, "Загрузка: "+pr+"%");
+}
+
+#get config model
+
+#on send message user
+
+def on_send_message(msgId,type,time,text,fromNickname,fromId,fromIcon,chatUid,attachments, pluginData) {
+    if(!is_load) {
+        return false
+    }
+
+    HalChat.sendMessage("Генерация...", [], "", "", -1, -1, '{"LocalBotMsg":{
+        "nickname":"Halwashka AI",
+        "icon":"f7hXkUfGJGseWFpao4DvLzBPrGH6PU6IXejt6ExPS717assk2oTCtLmfaJfT9py0ZrDQHK5x1rajN5wiIm65gG1EI7Acnhuh1AUz"
+    }}')
+
+    LocalLLM.run(system_prompt, text, 0.5, 40, 0.9, 1000, 1, files)
+}
+
+#loadModel
+def loadModel() {
+    HalChat.sendMessage("Модель загружается, подождите...", [], "", "", -1, -1, '{"LocalBotMsg":{
+    "nickname":"Halwashka AI",
+    "icon":"f7hXkUfGJGseWFpao4DvLzBPrGH6PU6IXejt6ExPS717assk2oTCtLmfaJfT9py0ZrDQHK5x1rajN5wiIm65gG1EI7Acnhuh1AUz"
+},"LocalLLM":"ignore"}')
+}
+
+#get last msgId
+
+def on_local_sended_message(msgId, pluginData) {
+    global_msg_id=msgId
+    if(!is_load) {
+        LocalLLM.load(model,4096,256)
+    }
+}
+
+HalChat.addEvent("onUserSendMessage", on_send_message)
+HalChat.addEvent("onLocalBotSendedMessage",on_local_sended_message)
+LocalLLM.addEvent("generate", on_generate)
+LocalLLM.addEvent("generate_stream", on_generate_stream)
+LocalLLM.addEvent("load", on_load)
+LocalLLM.addEvent("progressload",on_progress_load)
+
+loadModel()
